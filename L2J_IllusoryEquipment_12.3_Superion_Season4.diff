@@ -1,0 +1,1831 @@
+diff --git dist/game/config/IllusoryEquipment.ini dist/game/config/IllusoryEquipment.ini
+index 8c583f5c989..70c1d469b9a 100644
+--- dist/game/config/IllusoryEquipment.ini
++++ dist/game/config/IllusoryEquipment.ini
+@@ -18,7 +18,7 @@ Duration = 5
+ 
+ # Enable detailed player message for debug purpose.
+ # Default: False
+-Debug = True
++Debug = False
+ 
+ # The maximum number of points.
+ # Default: 600
+diff --git dist/game/data/DailyMission.xml dist/game/data/DailyMission.xml
+index 6f48142aad2..4a4f27d0e43 100644
+--- dist/game/data/DailyMission.xml
++++ dist/game/data/DailyMission.xml
+@@ -1353,18 +1353,17 @@
+ 			<item id="81874" count="1" /> <!-- Heavenly Talisman Safe Pack - Event -->
+ 		</items>
+ 	</reward>
+-	<!--
+ 	<reward id="10003" name="Hunt at Lurin's Secret Workshop" requiredCompletion="1" isMainClassOnly="true" isDualClassOnly="false" isOneTime="false">
+-		Defeat Archlord Lurin at Lurin's Secret Workshop. - Can be completed once a day. - Reset daily at 6:30.
++		<!-- Defeat Archlord Lurin at Lurin's Secret Workshop. - Can be completed once a day. - Reset daily at 6:30. -->
+ 		<handler name="monster">
++			<param name="ids">8306,8307,8308,8309</param>
+ 			<param name="minLevel">105</param>
+ 		</handler>
+ 		<items>
+-			<item id="-200" count="10" /> Clan Reputation
+-			<item id="60909" count="1" /> Illusory Equipment Points - 30
++			<item id="-200" count="10" /> <!-- Clan Reputation -->
++			<item id="60909" count="1" /> <!-- Illusory Equipment Points - 30 -->
+ 		</items>
+ 	</reward>
+-	-->
+ 	<!--
+ 	<reward id="60000" name="Hunt Lv. 101+ monsters" requiredCompletion="800" isOneTime="false">
+ 		 Kill 800 monsters in any hunting zone. (A monster kill counts only when XP is gained from it.)
+diff --git dist/game/data/LimitShop.xml dist/game/data/LimitShop.xml
+index 8afc11575a0..8c778241e32 100644
+--- dist/game/data/LimitShop.xml
++++ dist/game/data/LimitShop.xml
+@@ -28,6 +28,10 @@
+ 		<ingredient id="48472" count="800" /> <!-- Einhasad's Golden Coin -->
+ 		<production id="28588" /> <!-- Ferios Cloak -->
+ 	</product>
++	<product id="325031001" category="0">
++		<ingredient id="48472" count="3200" /> <!-- Einhasad's Golden Coin -->
++		<production id="60907" accountBuyLimit="1" /> <!-- Kit: Illusory Equipment Assist -->
++	</product>
+ 	<product id="360" category="1">
+ 		<ingredient id="48472" count="8" /> <!-- Einhasad's Golden Coin -->
+ 		<production id="47951" /> <!-- Crystal of Determination -->
+diff --git dist/game/data/multisell/3222.xml dist/game/data/multisell/3222.xml
+new file mode 100644
+index 00000000000..c11c34d4d9b
+--- /dev/null
++++ dist/game/data/multisell/3222.xml
+@@ -0,0 +1,21 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<list applyTaxes="false" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/multisell.xsd">
++	<npcs>
++		<npc>-1</npc>
++	</npcs>
++	<item>
++		<ingredient id="57" count="500000" /> <!-- Adena -->
++		<ingredient id="60793" count="5" /> <!-- Illusory Equipment Points -->
++		<production id="60790" count="1" /> <!-- Wondrous Cocktail -->
++	</item>
++	<item>
++		<ingredient id="57" count="2000000" /> <!-- Adena -->
++		<ingredient id="60793" count="5" /> <!-- Illusory Equipment Points -->
++		<production id="82305" count="1" /> <!-- Beora's Ancient Energy -->
++	</item>
++	<item>
++		<ingredient id="57" count="20000000" /> <!-- Adena -->
++		<ingredient id="60793" count="15" /> <!-- Illusory Equipment Points -->
++		<production id="60792" count="1" /> <!-- Feather of Blessing - Event -->
++	</item>
++</list>
+diff --git dist/game/data/scripts/handlers/EffectMasterHandler.java dist/game/data/scripts/handlers/EffectMasterHandler.java
+index a509c2d7098..18a1ec60058 100644
+--- dist/game/data/scripts/handlers/EffectMasterHandler.java
++++ dist/game/data/scripts/handlers/EffectMasterHandler.java
+@@ -226,6 +226,7 @@ public class EffectMasterHandler
+ 		EffectHandler.getInstance().registerHandler("HpRegen", HpRegen::new);
+ 		EffectHandler.getInstance().registerHandler("HpToOwner", HpToOwner::new);
+ 		EffectHandler.getInstance().registerHandler("Ignition", Ignition::new);
++		EffectHandler.getInstance().registerHandler("IllusoryPoints", IllusoryPoints::new);
+ 		EffectHandler.getInstance().registerHandler("IgnoreDeath", IgnoreDeath::new);
+ 		EffectHandler.getInstance().registerHandler("IgnoreReduceDamage", IgnoreReduceDamage::new);
+ 		EffectHandler.getInstance().registerHandler("ImmobileDamageBonus", ImmobileDamageBonus::new);
+diff --git dist/game/data/scripts/handlers/skill/effects/IllusoryPoints.java dist/game/data/scripts/handlers/skill/effects/IllusoryPoints.java
+new file mode 100644
+index 00000000000..ab1109ac855
+--- /dev/null
++++ dist/game/data/scripts/handlers/skill/effects/IllusoryPoints.java
+@@ -0,0 +1,127 @@
++/*
++ * Copyright (c) 2013 L2jMobius
++ * 
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ * 
++ * The above copyright notice and this permission notice shall be
++ * included in all copies or substantial portions of the Software.
++ * 
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
++ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++ */
++package handlers.skill.effects;
++
++import org.l2jmobius.gameserver.config.IllusoryEquipmentConfig;
++import org.l2jmobius.gameserver.entity.actor.Creature;
++import org.l2jmobius.gameserver.entity.actor.Player;
++import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
++import org.l2jmobius.gameserver.entity.item.instance.Item;
++import org.l2jmobius.gameserver.managers.IllusoryEquipmentManager;
++import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
++import org.l2jmobius.gameserver.mechanics.skill.Skill;
++import org.l2jmobius.gameserver.mechanics.variables.PlayerVariables;
++import org.l2jmobius.gameserver.network.SystemMessageId;
++import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
++import org.l2jmobius.gameserver.network.serverpackets.virtualItem.ExVirtualItemSystemBaseInfo;
++import org.l2jmobius.gameserver.network.serverpackets.virtualItem.ExVirtualItemSystemPointInfo;
++import org.l2jmobius.gameserver.util.StatSet;
++
++/**
++ * Adds Illusory Equipment points up to {@link IllusoryEquipmentManager#getPointCap(Player)}.
++ * @author Notorion
++ */
++public class IllusoryPoints extends AbstractEffect
++{
++	private final int _amount;
++	
++	public IllusoryPoints(StatSet params)
++	{
++		_amount = params.getInt("amount", 0);
++	}
++	
++	@Override
++	public boolean isInstant()
++	{
++		return true;
++	}
++	
++	@Override
++	public boolean canStart(Creature effector, Creature effected, Skill skill)
++	{
++		if (!IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_ENABLED || (effected == null) || !effected.isPlayer())
++		{
++			return false;
++		}
++		
++		final Player player = effected.asPlayer();
++		final int limit = IllusoryEquipmentManager.getInstance().getPointCap(player);
++		if (limit <= 0)
++		{
++			return false;
++		}
++		
++		if ((skill != null) && (skill.getId() == 29672))
++		{
++			return true;
++		}
++		
++		final int acquired = player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_ACQUIRED, 0);
++		return acquired < limit;
++	}
++	
++	@Override
++	public void instant(Creature effector, Creature effected, Skill skill, Item item)
++	{
++		if ((effected == null) || !effected.isPlayer() || (_amount <= 0))
++		{
++			return;
++		}
++		
++		final Player player = effected.asPlayer();
++		final int limit = IllusoryEquipmentManager.getInstance().getPointCap(player);
++		if (limit <= 0)
++		{
++			return;
++		}
++		
++		if ((skill != null) && (skill.getId() == 29672))
++		{
++			if (item != null)
++			{
++				player.destroyItem(ItemProcessType.DESTROY, item, 1, player, true);
++			}
++			final int bonus = player.getVariables().getInt("ILLUSORY_POINTS_BONUS", 0) + _amount;
++			player.getVariables().set("ILLUSORY_POINTS_BONUS", bonus);
++			player.sendPacket(new ExVirtualItemSystemBaseInfo(player));
++			player.sendPacket(new ExVirtualItemSystemPointInfo(player, 0));
++			return;
++		}
++		
++		final int current = player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_ACQUIRED, 0);
++		final int updated = Math.min(limit, current + _amount);
++		final int diff = updated - current;
++		if (diff <= 0)
++		{
++			return;
++		}
++		
++		if (item != null)
++		{
++			player.destroyItem(ItemProcessType.DESTROY, item, 1, player, true);
++		}
++		
++		player.getVariables().set(PlayerVariables.ILLUSORY_POINTS_ACQUIRED, updated);
++		player.sendPacket(new SystemMessage(SystemMessageId.ILLUSORY_EQUIPMENT_POINTS_RECEIVED_S1).addInt(diff));
++		player.sendPacket(new ExVirtualItemSystemBaseInfo(player));
++		player.sendPacket(new ExVirtualItemSystemPointInfo(player, diff));
++	}
++}
+diff --git dist/game/data/scripts/instances/LurinSecretWorkshop/LurinSecretWorkshop.java dist/game/data/scripts/instances/LurinSecretWorkshop/LurinSecretWorkshop.java
+index 1ae0ed088c5..5abb48af751 100644
+--- dist/game/data/scripts/instances/LurinSecretWorkshop/LurinSecretWorkshop.java
++++ dist/game/data/scripts/instances/LurinSecretWorkshop/LurinSecretWorkshop.java
+@@ -114,7 +114,6 @@ public class LurinSecretWorkshop extends InstanceScript
+ 	
+ 	// Misc
+ 	private static final int TEMPLATE_ID = 5000;
+-	private static final int ILLUSORY_POINTS_REWARD = 30;
+ 	private static final SkillHolder TRANSFORM_SKILL = new SkillHolder(29608, 1); // Grimnir's Siege Golem
+ 	// Instance Status
+ 	private static final int SPAWNING_MONSTERS = 1;
+@@ -454,12 +453,6 @@ public class LurinSecretWorkshop extends InstanceScript
+ 			return;
+ 		}
+ 		
+-		// TODO: Gives player illusory equipment points until daily mission is working.
+-		if (IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_ENABLED)
+-		{
+-			killer.getVariables().set(PlayerVariables.ILLUSORY_POINTS_ACQUIRED, killer.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_ACQUIRED, 0) + ILLUSORY_POINTS_REWARD);
+-			killer.sendMessage("You received " + ILLUSORY_POINTS_REWARD + " Illusory equipement points.");
+-		}
+ 	}
+ 	
+ 	@Override
+diff --git dist/game/data/stats/items/60900-60999.xml dist/game/data/stats/items/60900-60999.xml
+index 4713fa98bee..1cd40275235 100644
+--- dist/game/data/stats/items/60900-60999.xml
++++ dist/game/data/stats/items/60900-60999.xml
+@@ -182,6 +182,10 @@
+ 		<set name="is_dropable" val="false" />
+ 		<set name="is_sellable" val="false" />
+ 		<set name="is_stackable" val="true" />
++		<set name="handler" val="ItemSkills" />
++		<skills>
++			<skill id="29687" level="1" /> <!-- Illusory Equipment Points - 30 -->
++		</skills>
+ 	</item>
+ 	<item id="60910" name="+10 Artifact Craft Coupon" type="EtcItem">
+ 		<!-- Required for making +10 artifact through the special craft. -->
+diff --git dist/game/data/stats/skills/29600-29699.xml dist/game/data/stats/skills/29600-29699.xml
+index 61ba6e54ea1..2f15706f20f 100644
+--- dist/game/data/stats/skills/29600-29699.xml
++++ dist/game/data/stats/skills/29600-29699.xml
+@@ -1338,12 +1338,28 @@
+ 	<skill id="29671" toLevel="1" name="Illusory Equipment Points - 10">
+ 		<icon>icon.skill0000</icon>
+ 		<operateType>A1</operateType>
++		<targetType>SELF</targetType>
++		<affectScope>SINGLE</affectScope>
++		<hitTime>1000</hitTime>
+ 		<reuseDelay>1000</reuseDelay>
++		<effects>
++			<effect name="IllusoryPoints">
++				<amount>10</amount>
++			</effect>
++		</effects>
+ 	</skill>
+ 	<skill id="29672" toLevel="1" name="Illusory Equipment Points Coupon">
+ 		<icon>icon.skill0000</icon>
+ 		<operateType>A1</operateType>
++		<targetType>SELF</targetType>
++		<affectScope>SINGLE</affectScope>
++		<hitTime>1000</hitTime>
+ 		<reuseDelay>1000</reuseDelay>
++		<effects>
++			<effect name="IllusoryPoints">
++				<amount>100</amount>
++			</effect>
++		</effects>
+ 	</skill>
+ 	<skill id="29673" toLevel="7" name="Illusory Might: Kain's Soul Crystal - Lv. 1">
+ 		<!-- Level 1: P. Atk. +2%. Required level: 1-115. -->
+@@ -1854,7 +1870,15 @@
+ 	<skill id="29687" toLevel="1" name="Illusory Equipment Points - 30">
+ 		<icon>icon.skill0000</icon>
+ 		<operateType>A1</operateType>
++		<targetType>SELF</targetType>
++		<affectScope>SINGLE</affectScope>
++		<hitTime>1000</hitTime>
+ 		<reuseDelay>1000</reuseDelay>
++		<effects>
++			<effect name="IllusoryPoints">
++				<amount>30</amount>
++			</effect>
++		</effects>
+ 	</skill>
+ 	<skill id="29688" toLevel="2" name="Energy of Malice">
+ 		<!-- Energy of Malice enhances your combat abilities. -->
+diff --git java/org/l2jmobius/gameserver/data/xml/VirtualItemData.java java/org/l2jmobius/gameserver/data/xml/VirtualItemData.java
+index 967efff7546..58b3fae59e6 100644
+--- java/org/l2jmobius/gameserver/data/xml/VirtualItemData.java
++++ java/org/l2jmobius/gameserver/data/xml/VirtualItemData.java
+@@ -32,18 +32,19 @@ import org.w3c.dom.Node;
+ 
+ import org.l2jmobius.commons.util.IXmlReader;
+ import org.l2jmobius.gameserver.config.IllusoryEquipmentConfig;
++import org.l2jmobius.gameserver.managers.IllusoryEquipmentManager;
+ import org.l2jmobius.gameserver.data.holders.VirtualItemHolder;
+-import org.l2jmobius.gameserver.entity.item.ItemTemplate;
+ import org.l2jmobius.gameserver.util.StatSet;
+ 
+ /**
+- * @author CostyKiller
++ * @author CostyKiller, Notorion
+  */
+ public class VirtualItemData implements IXmlReader
+ {
+ 	private static final Logger LOGGER = Logger.getLogger(VirtualItemData.class.getName());
+ 	
+ 	private static final Map<Integer, VirtualItemHolder> VIRTUAL_ITEMS = new HashMap<>();
++	private static final Map<Integer, Map<Integer, VirtualItemHolder>> VIRTUAL_ITEM_STATS = new HashMap<>();
+ 	
+ 	protected VirtualItemData()
+ 	{
+@@ -57,6 +58,7 @@ public class VirtualItemData implements IXmlReader
+ 	public void load()
+ 	{
+ 		VIRTUAL_ITEMS.clear();
++		VIRTUAL_ITEM_STATS.clear();
+ 		
+ 		if (IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_ENABLED)
+ 		{
+@@ -109,23 +111,37 @@ public class VirtualItemData implements IXmlReader
+ 								itemId = parseInteger(attrs, "itemId");
+ 								enchant = parseInteger(attrs, "enchant");
+ 								costVISPoint = parseInteger(attrs, "costVISPoint");
++								if (isValidVirtualStat(slot, itemId, enchant))
++								{
++									VIRTUAL_ITEM_STATS.computeIfAbsent(indexMain, k -> new HashMap<>()).put(indexSub, new VirtualItemHolder(indexMain, slot, indexSub, itemId, enchant, costVISPoint));
++								}
+ 							}
+ 						}
+ 						
+-						final ItemTemplate itemTemplate = ItemData.getInstance().getTemplate(itemId);
+-						if (itemTemplate != null)
++						if (isValidVirtualStat(slot, itemId, enchant))
+ 						{
+ 							final VirtualItemHolder template = new VirtualItemHolder(indexMain, slot, indexSub, itemId, enchant, costVISPoint);
+ 							VIRTUAL_ITEMS.put(indexMain, template);
+ 						}
+ 						else
+ 						{
+-							LOGGER.warning(getClass().getSimpleName() + ": Could not find item template for id " + itemId);
++							LOGGER.warning(getClass().getSimpleName() + ": Could not find " + (slot == 0 ? "skill" : "item template") + " for id " + itemId);
+ 						}
+ 					}
+ 				}
+ 			}
+ 		}
++		
++		IllusoryEquipmentManager.getInstance().initEventLifecycle();
++	}
++	
++	private static boolean isValidVirtualStat(long slot, int id, int enchant)
++	{
++		if (slot == 0)
++		{
++			return SkillData.getInstance().getSkill(id, Math.max(1, enchant)) != null;
++		}
++		return ItemData.getInstance().getTemplate(id) != null;
+ 	}
+ 	
+ 	/**
+@@ -138,6 +154,12 @@ public class VirtualItemData implements IXmlReader
+ 		return VIRTUAL_ITEMS.get(mainIndex);
+ 	}
+ 	
++	public VirtualItemHolder getVirtualItem(int mainIndex, int subIndex)
++	{
++		final Map<Integer, VirtualItemHolder> subs = VIRTUAL_ITEM_STATS.get(mainIndex);
++		return subs != null ? subs.get(subIndex) : null;
++	}
++	
+ 	/**
+ 	 * Retrieves the virtual item ID associated with a specified virtual item index.
+ 	 * @param mainIndex the unique index of the virtual item to retrieve the item ID for
+diff --git java/org/l2jmobius/gameserver/entity/actor/Player.java java/org/l2jmobius/gameserver/entity/actor/Player.java
+index 9b2a0f77183..d23c6631510 100644
+--- java/org/l2jmobius/gameserver/entity/actor/Player.java
++++ java/org/l2jmobius/gameserver/entity/actor/Player.java
+@@ -2540,6 +2540,13 @@ public class Player extends Playable
+ 			return;
+ 		}
+ 		
++		// When manually unequipping an Illusory item from the normal Inventory, remove & destroy it (like Official) without leaving a free item in the bag.
++		if (item.isVirtual() && item.isEquipped())
++		{
++			org.l2jmobius.gameserver.managers.IllusoryEquipmentManager.getInstance().onManualUnequip(this, item);
++			return;
++		}
++		
+ 		// Check if the item is in the inventory.
+ 		final ItemLocation itemLocation = item.getItemLocation();
+ 		if ((itemLocation != ItemLocation.INVENTORY) && (itemLocation != ItemLocation.PAPERDOLL))
+diff --git java/org/l2jmobius/gameserver/entity/itemcontainer/Inventory.java java/org/l2jmobius/gameserver/entity/itemcontainer/Inventory.java
+index 35ab0c81a94..c99aff09a66 100644
+--- java/org/l2jmobius/gameserver/entity/itemcontainer/Inventory.java
++++ java/org/l2jmobius/gameserver/entity/itemcontainer/Inventory.java
+@@ -1237,7 +1237,15 @@ public abstract class Inventory extends ItemContainer
+ 		super.addItem(item);
+ 		if (item.isEquipped())
+ 		{
+-			equipItem(item);
++			final int savedSlot = item.getLocationSlot();
++			if (item.isVirtual() && (savedSlot >= 0) && (savedSlot < PAPERDOLL_TOTALSLOTS) && (_paperdoll[savedSlot] == null))
++			{
++				setPaperdollItem(savedSlot, item);
++			}
++			else
++			{
++				equipItem(item);
++			}
+ 		}
+ 	}
+ 	
+@@ -1519,6 +1527,13 @@ public abstract class Inventory extends ItemContainer
+ 						}
+ 					}
+ 				}
++				
++				if (old.isVirtual() && owner.isPlayer() && !org.l2jmobius.gameserver.managers.IllusoryEquipmentManager.isInternalOperation())
++				{
++					final Player player = owner.asPlayer();
++					player.destroyItem(ItemProcessType.DESTROY, old, player, false);
++					org.l2jmobius.gameserver.managers.IllusoryEquipmentManager.getInstance().onVirtualReplaced(player, old, slot);
++				}
+ 			}
+ 			
+ 			// Add new item in slot of paperdoll.
+diff --git java/org/l2jmobius/gameserver/managers/IllusoryEquipmentManager.java java/org/l2jmobius/gameserver/managers/IllusoryEquipmentManager.java
+new file mode 100644
+index 00000000000..5335354faa4
+--- /dev/null
++++ java/org/l2jmobius/gameserver/managers/IllusoryEquipmentManager.java
+@@ -0,0 +1,981 @@
++/*
++ * Copyright (c) 2013 L2jMobius
++ * 
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ * 
++ * The above copyright notice and this permission notice shall be
++ * included in all copies or substantial portions of the Software.
++ * 
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
++ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++ */
++package org.l2jmobius.gameserver.managers;
++
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.Iterator;
++import java.util.List;
++import java.util.concurrent.ScheduledFuture;
++
++import org.l2jmobius.commons.threads.ThreadPool;
++import org.l2jmobius.gameserver.config.IllusoryEquipmentConfig;
++import org.l2jmobius.gameserver.data.holders.VirtualItemHolder;
++import org.l2jmobius.gameserver.data.xml.ItemData;
++import org.l2jmobius.gameserver.data.xml.SkillData;
++import org.l2jmobius.gameserver.data.xml.VirtualItemData;
++import org.l2jmobius.gameserver.entity.World;
++import org.l2jmobius.gameserver.entity.actor.Player;
++import org.l2jmobius.gameserver.entity.item.ItemTemplate;
++import org.l2jmobius.gameserver.entity.item.enums.BodyPart;
++import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
++import org.l2jmobius.gameserver.entity.item.instance.Item;
++import org.l2jmobius.gameserver.entity.itemcontainer.Inventory;
++import org.l2jmobius.gameserver.mechanics.skill.Skill;
++import org.l2jmobius.gameserver.mechanics.skill.SkillConditionScope;
++import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
++import org.l2jmobius.gameserver.mechanics.variables.AccountVariables;
++import org.l2jmobius.gameserver.mechanics.variables.PlayerVariables;
++import org.l2jmobius.gameserver.network.SystemMessageId;
++import org.l2jmobius.gameserver.network.serverpackets.ExUserInfoEquipSlot;
++import org.l2jmobius.gameserver.network.serverpackets.virtualItem.ExVirtualItemSystem;
++import org.l2jmobius.gameserver.network.serverpackets.virtualItem.ExVirtualItemSystemBaseInfo;
++import org.l2jmobius.gameserver.network.serverpackets.virtualItem.ExVirtualItemSystemPointInfo;
++
++/**
++ * Manages server-authoritative Illusory Equipment (Virtual Item System) state, persistence, and inventory hooks.
++ * @author Notorion
++ */
++public class IllusoryEquipmentManager
++{
++	private static final String VAR_EQUIPPED = "ILLUSORY_EQUIPPED_ITEMS";
++	private static final String VAR_BONUS = "ILLUSORY_POINTS_BONUS";
++	private static final String VAR_EVENT_START = "VIRTUAL_ITEM_EVENT_START";
++	private static final String VAR_PLAYER_SEASON = "ILLUSORY_SEASON_STAMP";
++	private static final long MONTH_MILLIS = 2592000000L;
++	private static final int[] SEASON_ITEM_IDS = { 60786, 60787, 60788, 60789, 60790, 60791, 60792, 60793, 60893, 60894, 60907, 60909 };
++	private static final int[] SEASON_BUFF_IDS = { 29646, 29647, 29648, 29649, 29650, 29651 };
++	private ScheduledFuture<?> _seasonEndTask;
++	private static final ThreadLocal<Boolean> INTERNAL_OP = ThreadLocal.withInitial(() -> Boolean.FALSE);
++	
++	public static final class Entry
++	{
++		public int main;
++		public int sub;
++		public int slot;
++		public int cost;
++		public int itemId;
++		public int enchant;
++		public boolean skill;
++	}
++	
++	protected IllusoryEquipmentManager()
++	{
++	}
++	
++	public static boolean isInternalOperation()
++	{
++		return INTERNAL_OP.get();
++	}
++	
++	public synchronized void initEventLifecycle()
++	{
++		if (_seasonEndTask != null)
++		{
++			_seasonEndTask.cancel(false);
++			_seasonEndTask = null;
++		}
++		
++		if (!IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_ENABLED)
++		{
++			GlobalVariablesManager.getInstance().remove(VAR_EVENT_START);
++			return;
++		}
++		
++		long start = GlobalVariablesManager.getInstance().getLong(VAR_EVENT_START, 0);
++		if (start <= 0)
++		{
++			start = System.currentTimeMillis();
++			GlobalVariablesManager.getInstance().set(VAR_EVENT_START, start);
++		}
++		
++		final long end = start + (MONTH_MILLIS * IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_DURATION);
++		final long remaining = end - System.currentTimeMillis();
++		if (remaining > 0)
++		{
++			_seasonEndTask = ThreadPool.schedule(this::expireOnlinePlayers, remaining);
++		}
++	}
++	
++	public boolean isEventActive()
++	{
++		if (!IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_ENABLED)
++		{
++			return false;
++		}
++		final long start = GlobalVariablesManager.getInstance().getLong(VAR_EVENT_START, 0);
++		if (start <= 0)
++		{
++			return true;
++		}
++		return System.currentTimeMillis() < (start + (MONTH_MILLIS * IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_DURATION));
++	}
++	
++	public void onPlayerEnter(Player player)
++	{
++		if (player == null)
++		{
++			return;
++		}
++		if (!isEventActive())
++		{
++			cleanupSeasonData(player);
++			return;
++		}
++		final long eventStart = GlobalVariablesManager.getInstance().getLong(VAR_EVENT_START, 0);
++		if ((eventStart > 0) && (player.getVariables().getLong(VAR_PLAYER_SEASON, 0) != eventStart))
++		{
++			cleanupSeasonData(player);
++			player.getVariables().set(VAR_PLAYER_SEASON, eventStart);
++			return;
++		}
++		validateSession(player);
++	}
++	
++	private void expireOnlinePlayers()
++	{
++		for (Player player : World.getInstance().getPlayers())
++		{
++			if ((player != null) && player.isOnline())
++			{
++				cleanupSeasonData(player);
++			}
++		}
++	}
++	
++	private void cleanupSeasonData(Player player)
++	{
++		synchronized (player)
++		{
++			INTERNAL_OP.set(Boolean.TRUE);
++			try
++			{
++				final List<Entry> list = loadSaved(player);
++				boolean changed = !list.isEmpty();
++				for (Item item : new ArrayList<>(player.getInventory().getItems()))
++				{
++					if (item.isVirtual())
++					{
++						changed = true;
++						break;
++					}
++				}
++				if (changed)
++				{
++					removeAllVirtual(player, list);
++				}
++				for (int itemId : SEASON_ITEM_IDS)
++				{
++					for (Item seasonItem : player.getInventory().getAllItemsByItemId(itemId))
++					{
++						player.destroyItem(ItemProcessType.DESTROY, seasonItem, seasonItem.getCount(), player, false);
++						changed = true;
++					}
++				}
++				for (int buffId : SEASON_BUFF_IDS)
++				{
++					player.stopSkillEffects(SkillFinishType.REMOVED, buffId);
++				}
++				if (player.getAccountVariables().hasVariable(AccountVariables.LCOIN_SHOP_PRODUCT_COUNT + 60907))
++				{
++					player.getAccountVariables().remove(AccountVariables.LCOIN_SHOP_PRODUCT_COUNT + 60907);
++					changed = true;
++				}
++				if (player.getVariables().hasVariable(VAR_EQUIPPED) || player.getVariables().hasVariable(VAR_BONUS) || player.getVariables().hasVariable(VAR_PLAYER_SEASON) || player.getVariables().hasVariable(PlayerVariables.ILLUSORY_POINTS_ACQUIRED) || player.getVariables().hasVariable(PlayerVariables.ILLUSORY_POINTS_USED))
++				{
++					player.getVariables().remove(VAR_EQUIPPED);
++					player.getVariables().remove(VAR_BONUS);
++					player.getVariables().remove(VAR_PLAYER_SEASON);
++					player.getVariables().remove(PlayerVariables.ILLUSORY_POINTS_ACQUIRED);
++					player.getVariables().remove(PlayerVariables.ILLUSORY_POINTS_USED);
++					changed = true;
++				}
++				if (changed)
++				{
++					player.flushInventoryUpdate();
++					player.sendSkillList();
++					player.sendItemList();
++					player.broadcastUserInfo();
++					player.sendPacket(new ExUserInfoEquipSlot(player));
++				}
++			}
++			finally
++			{
++				INTERNAL_OP.set(Boolean.FALSE);
++			}
++		}
++	}
++	
++	public void validateSession(Player player)
++	{
++		if ((player == null) || !isEventActive())
++		{
++			return;
++		}
++		
++		synchronized (player)
++		{
++			INTERNAL_OP.set(Boolean.TRUE);
++			try
++			{
++				final List<Entry> list = loadSaved(player);
++				int used = 0;
++				for (Entry e : list)
++				{
++					used += e.cost;
++				}
++				
++				final int cap = getPointCap(player);
++				boolean hasVirtualInventory = false;
++				for (Item item : player.getInventory().getItems())
++				{
++					if (item.isVirtual())
++					{
++						hasVirtualInventory = true;
++						break;
++					}
++				}
++				
++				if ((cap <= 0) || (used > cap))
++				{
++					if (!list.isEmpty() || hasVirtualInventory || (player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_USED, 0) > 0))
++					{
++						removeAllVirtual(player, list);
++						saveList(player, Collections.emptyList());
++						player.getVariables().set(PlayerVariables.ILLUSORY_POINTS_USED, 0);
++						player.flushInventoryUpdate();
++						player.sendSkillList();
++						player.sendItemList();
++						player.broadcastUserInfo();
++						player.sendPacket(new ExUserInfoEquipSlot(player));
++					}
++				}
++			}
++			finally
++			{
++				INTERNAL_OP.set(Boolean.FALSE);
++			}
++		}
++	}
++	
++	public int getPointCap(Player player)
++	{
++		if ((player == null) || !isEventActive())
++		{
++			return 0;
++		}
++		return IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_POINTS_LIMIT + player.getVariables().getInt(VAR_BONUS, 0);
++	}
++	
++	public List<Entry> getActiveEntries(Player player)
++	{
++		if (player == null)
++		{
++			return Collections.emptyList();
++		}
++		return loadSaved(player);
++	}
++	
++	public int getUsedPoints(Player player)
++	{
++		if (player == null)
++		{
++			return 0;
++		}
++		return player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_USED, 0);
++	}
++	
++	public void handleRequest(Player player, int type, int selectIndexMain, int selectIndexSub, long selectSlot, List<VirtualItemHolder> updateVisItemInfo)
++	{
++		if (player == null)
++		{
++			return;
++		}
++		
++		if (!isEventActive())
++		{
++			cleanupSeasonData(player);
++			return;
++		}
++		final long eventStart = GlobalVariablesManager.getInstance().getLong(VAR_EVENT_START, 0);
++		if ((eventStart > 0) && (player.getVariables().getLong(VAR_PLAYER_SEASON, 0) != eventStart))
++		{
++			cleanupSeasonData(player);
++			player.getVariables().set(VAR_PLAYER_SEASON, eventStart);
++			return;
++		}
++		validateSession(player);
++		
++		final List<VirtualItemHolder> items = updateVisItemInfo == null ? Collections.emptyList() : updateVisItemInfo;
++		synchronized (player)
++		{
++			INTERNAL_OP.set(Boolean.TRUE);
++			try
++			{
++				apply(player, type, selectIndexMain, selectIndexSub, selectSlot, items);
++			}
++			finally
++			{
++				INTERNAL_OP.set(Boolean.FALSE);
++			}
++		}
++		
++		player.sendPacket(new ExVirtualItemSystem(player, type, selectIndexMain, selectIndexSub, selectSlot));
++	}
++	
++	private static List<Entry> loadSaved(Player player)
++	{
++		final List<Entry> list = new ArrayList<>();
++		final String raw = player.getVariables().getString(VAR_EQUIPPED, "");
++		if (raw.isEmpty())
++		{
++			return list;
++		}
++		
++		for (String part : raw.split(";"))
++		{
++			final String[] seg = part.split(",");
++			if (seg.length < 7)
++			{
++				continue;
++			}
++			
++			try
++			{
++				final Entry e = new Entry();
++				e.main = Integer.parseInt(seg[0]);
++				e.sub = Integer.parseInt(seg[1]);
++				e.slot = Integer.parseInt(seg[2]);
++				e.cost = Integer.parseInt(seg[3]);
++				e.itemId = Integer.parseInt(seg[4]);
++				e.enchant = Integer.parseInt(seg[5]);
++				e.skill = Integer.parseInt(seg[6]) == 1;
++				if ((e.main > 0) && (e.itemId > 0))
++				{
++					list.add(e);
++				}
++			}
++			catch (NumberFormatException ignored)
++			{
++			}
++		}
++		
++		return list;
++	}
++	
++	private static void saveList(Player player, List<Entry> list)
++	{
++		if (list.isEmpty())
++		{
++			player.getVariables().remove(VAR_EQUIPPED);
++			return;
++		}
++		
++		final StringBuilder sb = new StringBuilder();
++		for (Entry e : list)
++		{
++			if (sb.length() > 0)
++			{
++				sb.append(';');
++			}
++			sb.append(e.main).append(',').append(e.sub).append(',').append(e.slot).append(',').append(e.cost).append(',').append(e.itemId).append(',').append(e.enchant).append(',').append(e.skill ? 1 : 0);
++		}
++		player.getVariables().set(VAR_EQUIPPED, sb.toString());
++	}
++	
++	public void onManualUnequip(Player player, Item item)
++	{
++		if ((player == null) || (item == null) || !item.isVirtual())
++		{
++			return;
++		}
++		
++		synchronized (player)
++		{
++			INTERNAL_OP.set(Boolean.TRUE);
++			try
++			{
++				final int pdollSlot = item.getLocationSlot();
++				if (item.isEquipped())
++				{
++					player.getInventory().unEquipItemInSlotAndRecord(pdollSlot);
++				}
++				player.destroyItem(ItemProcessType.DESTROY, item, player, false);
++				syncRemovedVirtualEntry(player, item, pdollSlot);
++				
++				player.flushInventoryUpdate();
++				player.sendItemList();
++				player.broadcastUserInfo();
++				player.sendPacket(new ExUserInfoEquipSlot(player));
++			}
++			finally
++			{
++				INTERNAL_OP.set(Boolean.FALSE);
++			}
++		}
++	}
++	
++	public void onVirtualReplaced(Player player, Item item, int pdollSlot)
++	{
++		if ((player == null) || (item == null) || !item.isVirtual() || isInternalOperation())
++		{
++			return;
++		}
++		
++		synchronized (player)
++		{
++			syncRemovedVirtualEntry(player, item, pdollSlot);
++			player.flushInventoryUpdate();
++			player.sendItemList();
++		}
++	}
++	
++	private void syncRemovedVirtualEntry(Player player, Item item, int pdollSlot)
++	{
++		final List<Entry> list = loadSaved(player);
++		final int slotIdx = paperdollToVirtualSlot(item.getTemplate().getBodyPart(), pdollSlot);
++		boolean removed = false;
++		final Iterator<Entry> it = list.iterator();
++		while (it.hasNext())
++		{
++			final Entry e = it.next();
++			if (!e.skill && (e.itemId == item.getId()) && ((slotIdx <= 0) || (e.slot == slotIdx)))
++			{
++				it.remove();
++				removed = true;
++				break;
++			}
++		}
++		if (!removed)
++		{
++			final Iterator<Entry> it2 = list.iterator();
++			while (it2.hasNext())
++			{
++				final Entry e = it2.next();
++				if (!e.skill && (e.itemId == item.getId()))
++				{
++					it2.remove();
++					removed = true;
++					break;
++				}
++			}
++		}
++		
++		if (removed)
++		{
++			saveList(player, list);
++			int used = 0;
++			for (Entry e : list)
++			{
++				used += e.cost;
++			}
++			player.getVariables().set(PlayerVariables.ILLUSORY_POINTS_USED, used);
++			player.sendPacket(new ExVirtualItemSystemBaseInfo(player));
++			player.sendPacket(new ExVirtualItemSystemPointInfo(player, getPointCap(player) - used));
++		}
++	}
++	
++	private static int paperdollToVirtualSlot(BodyPart bp, int pdollSlot)
++	{
++		switch (bp)
++		{
++			case LR_EAR:
++			case R_EAR:
++			case L_EAR:
++				return pdollSlot == Inventory.PAPERDOLL_LEAR ? 2 : (pdollSlot == Inventory.PAPERDOLL_REAR ? 1 : 0);
++			case LR_FINGER:
++			case R_FINGER:
++			case L_FINGER:
++				return pdollSlot == Inventory.PAPERDOLL_LFINGER ? 2 : (pdollSlot == Inventory.PAPERDOLL_RFINGER ? 1 : 0);
++			case BROOCH_JEWEL:
++				return ((pdollSlot >= Inventory.PAPERDOLL_BROOCH_JEWEL1) && (pdollSlot <= Inventory.PAPERDOLL_BROOCH_JEWEL6)) ? (pdollSlot - Inventory.PAPERDOLL_BROOCH_JEWEL1 + 1) : 0;
++			case AGATHION:
++				return ((pdollSlot >= Inventory.PAPERDOLL_AGATHION1) && (pdollSlot <= Inventory.PAPERDOLL_AGATHION5)) ? (pdollSlot - Inventory.PAPERDOLL_AGATHION1 + 1) : 0;
++			case DECO:
++				return ((pdollSlot >= Inventory.PAPERDOLL_DECO1) && (pdollSlot <= Inventory.PAPERDOLL_DECO6)) ? (pdollSlot - Inventory.PAPERDOLL_DECO1 + 1) : 0;
++			default:
++				return 0;
++		}
++	}
++	
++	private static int resolveTargetPaperdollSlot(Player player, Entry e)
++	{
++		final ItemTemplate template = ItemData.getInstance().getTemplate(e.itemId);
++		if (template == null)
++		{
++			return -1;
++		}
++		
++		switch (template.getBodyPart())
++		{
++			case LR_EAR:
++			case R_EAR:
++			case L_EAR:
++			{
++				if (e.slot == 1)
++				{
++					return Inventory.PAPERDOLL_REAR;
++				}
++				if (e.slot == 2)
++				{
++					return Inventory.PAPERDOLL_LEAR;
++				}
++				return -1;
++			}
++			case LR_FINGER:
++			case R_FINGER:
++			case L_FINGER:
++			{
++				if (e.slot == 1)
++				{
++					return Inventory.PAPERDOLL_RFINGER;
++				}
++				if (e.slot == 2)
++				{
++					return Inventory.PAPERDOLL_LFINGER;
++				}
++				return -1;
++			}
++			case BROOCH_JEWEL:
++			{
++				if (player.getInventory().getPaperdollItem(Inventory.PAPERDOLL_BROOCH) == null)
++				{
++					return -2;
++				}
++				if ((e.slot >= 1) && (e.slot <= 6))
++				{
++					return e.slot <= player.getInventory().getBroochJewelSlots() ? (Inventory.PAPERDOLL_BROOCH_JEWEL1 + (e.slot - 1)) : -2;
++				}
++				return -1;
++			}
++			case AGATHION:
++			{
++				if (player.getInventory().getPaperdollItem(Inventory.PAPERDOLL_LBRACELET) == null)
++				{
++					return -2;
++				}
++				if ((e.slot >= 1) && (e.slot <= 5))
++				{
++					return e.slot <= player.getInventory().getAgathionSlots() ? (Inventory.PAPERDOLL_AGATHION1 + (e.slot - 1)) : -2;
++				}
++				return -1;
++			}
++			case DECO:
++			{
++				if (player.getInventory().getPaperdollItem(Inventory.PAPERDOLL_RBRACELET) == null)
++				{
++					return -2;
++				}
++				if ((e.slot >= 1) && (e.slot <= 6))
++				{
++					return e.slot <= player.getInventory().getTalismanSlots() ? (Inventory.PAPERDOLL_DECO1 + (e.slot - 1)) : -2;
++				}
++				return -1;
++			}
++			default:
++			{
++				return -1;
++			}
++		}
++	}
++	
++	private static Entry buildEntry(int main, int sub, int slot)
++	{
++		if (main <= 0)
++		{
++			return null;
++		}
++		
++		final VirtualItemHolder xml = VirtualItemData.getInstance().getVirtualItem(main, sub);
++		if (xml == null)
++		{
++			return null;
++		}
++		
++		final Entry e = new Entry();
++		e.main = main;
++		e.sub = sub;
++		e.slot = slot;
++		e.itemId = xml.getItemId();
++		e.enchant = xml.getEnchant();
++		if (e.itemId <= 0)
++		{
++			return null;
++		}
++		
++		e.skill = xml.getSlot() == 0;
++		if (e.skill && (SkillData.getInstance().getMaxLevel(e.itemId) <= 0))
++		{
++			return null;
++		}
++		
++		if (!e.skill && (ItemData.getInstance().getTemplate(e.itemId) == null))
++		{
++			return null;
++		}
++		
++		int cost = xml.getCostVISPoint();
++		if (sub > 0)
++		{
++			int sum = 0;
++			for (int i = 1; i <= sub; i++)
++			{
++				final VirtualItemHolder h = VirtualItemData.getInstance().getVirtualItem(main, i);
++				if (h == null)
++				{
++					return null;
++				}
++				sum += h.getCostVISPoint();
++			}
++			cost = sum;
++		}
++		
++		e.cost = Math.max(0, cost);
++		return e;
++	}
++	
++	private static boolean hasSkillInList(List<Entry> list, int skillId)
++	{
++		for (Entry e : list)
++		{
++			if (e.skill && (e.itemId == skillId))
++			{
++				return true;
++			}
++		}
++		return false;
++	}
++	
++	private static void removeEntry(Player player, Entry e)
++	{
++		if (e.skill)
++		{
++			player.getEffectList().stopSkillEffects(SkillFinishType.REMOVED, e.itemId);
++			final Skill known = player.getKnownSkill(e.itemId);
++			if (known != null)
++			{
++				player.removeSkill(known, true);
++			}
++			return;
++		}
++		
++		final int targetSlot = resolveTargetPaperdollSlot(player, e);
++		Item found = null;
++		if (targetSlot >= 0)
++		{
++			final Item inSlot = player.getInventory().getPaperdollItem(targetSlot);
++			if ((inSlot != null) && inSlot.isVirtual() && (inSlot.getId() == e.itemId))
++			{
++				found = inSlot;
++			}
++		}
++		
++		if (found == null)
++		{
++			for (Item item : new ArrayList<>(player.getInventory().getItems()))
++			{
++				if (item.isVirtual() && (item.getId() == e.itemId))
++				{
++					if (item.isEquipped())
++					{
++						found = item;
++						break;
++					}
++					if (found == null)
++					{
++						found = item;
++					}
++				}
++			}
++		}
++		
++		if (found != null)
++		{
++			if (found.isEquipped())
++			{
++				player.getInventory().unEquipItemInSlotAndRecord(found.getLocationSlot());
++			}
++			player.destroyItem(ItemProcessType.DESTROY, found, player, false);
++		}
++	}
++	
++	private static void removeAllVirtual(Player player, List<Entry> list)
++	{
++		for (Entry e : list)
++		{
++			if (e.skill)
++			{
++				removeEntry(player, e);
++			}
++		}
++		
++		for (Item item : new ArrayList<>(player.getInventory().getItems()))
++		{
++			if (item.isVirtual())
++			{
++				if (item.isEquipped())
++				{
++					player.getInventory().unEquipItemInSlotAndRecord(item.getLocationSlot());
++				}
++				player.destroyItem(ItemProcessType.DESTROY, item, player, false);
++			}
++		}
++	}
++	
++	private static boolean applyEntry(Player player, Entry e)
++	{
++		if (e.skill)
++		{
++			final Skill skill = SkillData.getInstance().getSkill(e.itemId, Math.max(1, e.enchant));
++			if ((skill == null) || (player.isDualClassActive() && (player.getLevel() >= 115)) || !skill.checkConditions(SkillConditionScope.GENERAL, player, player))
++			{
++				return false;
++			}
++			player.getEffectList().stopSkillEffects(SkillFinishType.REMOVED, e.itemId);
++			if (skill.isPassive())
++			{
++				player.addSkill(skill, true);
++			}
++			else
++			{
++				skill.applyEffects(player, player);
++			}
++			return true;
++		}
++		
++		final int targetSlot = resolveTargetPaperdollSlot(player, e);
++		if (targetSlot == -2)
++		{
++			return false;
++		}
++		
++		final Item item = player.getInventory().addItem(ItemProcessType.REWARD, e.itemId, 1, player, null, false);
++		if (item == null)
++		{
++			return false;
++		}
++		
++		item.setVirtual(true);
++		if (e.enchant > 0)
++		{
++			item.setEnchantLevel(e.enchant);
++		}
++		
++		if (targetSlot >= 0)
++		{
++			final Item existing = player.getInventory().getPaperdollItem(targetSlot);
++			if ((existing != null) && existing.isVirtual())
++			{
++				player.getInventory().unEquipItemInSlotAndRecord(targetSlot);
++				player.destroyItem(ItemProcessType.DESTROY, existing, player, false);
++			}
++			player.getInventory().setPaperdollItem(targetSlot, item);
++		}
++		else
++		{
++			player.getInventory().equipItemAndRecord(item);
++		}
++		
++		if (!item.isEquipped())
++		{
++			player.destroyItem(ItemProcessType.DESTROY, item, player, false);
++			return false;
++		}
++		
++		return true;
++	}
++	
++	private void apply(Player player, int type, int selectIndexMain, int selectIndexSub, long selectSlot, List<VirtualItemHolder> updateVisItemInfo)
++	{
++		List<Entry> list = loadSaved(player);
++		final int acquired = player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_ACQUIRED, 0);
++		boolean changed = false;
++		
++		if (type == 3)
++		{
++			if (selectIndexMain <= 0)
++			{
++				removeAllVirtual(player, list);
++				list = new ArrayList<>();
++				changed = true;
++			}
++			else
++			{
++				final List<Entry> toRemove = new ArrayList<>();
++				final Iterator<Entry> it = list.iterator();
++				while (it.hasNext())
++				{
++					final Entry e = it.next();
++					if ((e.main == selectIndexMain) && ((e.slot == (int) selectSlot) || (selectSlot == 0)))
++					{
++						toRemove.add(e);
++						it.remove();
++						changed = true;
++					}
++				}
++				for (Entry e : toRemove)
++				{
++					if (!e.skill || !hasSkillInList(list, e.itemId))
++					{
++						removeEntry(player, e);
++					}
++				}
++			}
++		}
++		else if (type == 2)
++		{
++			final List<Entry> requests = new ArrayList<>();
++			if (!updateVisItemInfo.isEmpty())
++			{
++				for (VirtualItemHolder h : updateVisItemInfo)
++				{
++					final Entry e = buildEntry(h.getIndexMain(), h.getIndexSub(), (int) h.getSlot());
++					if (e != null)
++					{
++						requests.add(e);
++					}
++				}
++			}
++			else if (selectIndexMain > 0)
++			{
++				final Entry e = buildEntry(selectIndexMain, selectIndexSub, (int) selectSlot);
++				if (e != null)
++				{
++					requests.add(e);
++				}
++			}
++			
++			if (!requests.isEmpty())
++			{
++				final List<Entry> next = new ArrayList<>(list);
++				final List<Entry> replaced = new ArrayList<>();
++				boolean hasDuplicateEffect = false;
++				for (Entry r : requests)
++				{
++					if (r.skill && hasSkillInList(next, r.itemId))
++					{
++						boolean replacingSameSlot = false;
++						for (Entry ex : next)
++						{
++							if ((ex.main == r.main) && (ex.slot == r.slot))
++							{
++								replacingSameSlot = true;
++								break;
++							}
++						}
++						if (!replacingSameSlot)
++						{
++							hasDuplicateEffect = true;
++						}
++					}
++					
++					final Iterator<Entry> it = next.iterator();
++					while (it.hasNext())
++					{
++						final Entry ex = it.next();
++						if ((ex.main == r.main) && (ex.slot == r.slot))
++						{
++							replaced.add(ex);
++							it.remove();
++						}
++					}
++					next.add(r);
++				}
++				
++				int totalCost = 0;
++				for (Entry e : next)
++				{
++					totalCost += e.cost;
++				}
++				
++				final int usable = Math.min(acquired, getPointCap(player));
++				if (totalCost <= usable)
++				{
++					for (Entry old : replaced)
++					{
++						removeEntry(player, old);
++					}
++					boolean appliedAny = false;
++					for (Entry r : requests)
++					{
++						if (!applyEntry(player, r))
++						{
++							next.remove(r);
++						}
++						else
++						{
++							appliedAny = true;
++						}
++					}
++					
++					if (appliedAny && !hasDuplicateEffect)
++					{
++						player.sendPacket(SystemMessageId.THE_SELECTED_ILLUSORY_EFFECT_IS_APPLIED);
++					}
++					
++					list = next;
++					changed = true;
++				}
++			}
++		}
++		
++		int used = 0;
++		for (Entry e : list)
++		{
++			used += e.cost;
++		}
++		
++		if (changed)
++		{
++			saveList(player, list);
++			player.getVariables().set(PlayerVariables.ILLUSORY_POINTS_USED, used);
++			refreshPlayer(player);
++		}
++	}
++	
++	private static void refreshPlayer(Player player)
++	{
++		player.flushInventoryUpdate();
++		player.sendSkillList();
++		player.sendItemList();
++		player.broadcastUserInfo();
++		player.broadcastInfo();
++		
++		ThreadPool.schedule(() ->
++		{
++			if (player.isOnline())
++			{
++				player.sendPacket(new ExUserInfoEquipSlot(player));
++				player.sendPacket(new ExVirtualItemSystem(player, 1, 0, 0, 0));
++			}
++		}, 600);
++	}
++	
++	public static IllusoryEquipmentManager getInstance()
++	{
++		return SingletonHolder.INSTANCE;
++	}
++	
++	private static class SingletonHolder
++	{
++		protected static final IllusoryEquipmentManager INSTANCE = new IllusoryEquipmentManager();
++	}
++}
+diff --git java/org/l2jmobius/gameserver/network/clientpackets/EnterWorld.java java/org/l2jmobius/gameserver/network/clientpackets/EnterWorld.java
+index f284caefc2d..8c5fc270333 100644
+--- java/org/l2jmobius/gameserver/network/clientpackets/EnterWorld.java
++++ java/org/l2jmobius/gameserver/network/clientpackets/EnterWorld.java
+@@ -163,6 +163,7 @@ import org.l2jmobius.gameserver.network.serverpackets.relics.ExRelicsCollectionI
+ import org.l2jmobius.gameserver.network.serverpackets.relics.ExRelicsExchangeList;
+ import org.l2jmobius.gameserver.network.serverpackets.relics.ExRelicsList;
+ import org.l2jmobius.gameserver.network.serverpackets.settings.ExItemAnnounceSetting;
++import org.l2jmobius.gameserver.managers.IllusoryEquipmentManager;
+ import org.l2jmobius.gameserver.network.serverpackets.virtualItem.ExVirtualItemSystemBaseInfo;
+ 
+ /**
+@@ -819,7 +820,8 @@ public class EnterWorld extends ClientPacket
+ 		}
+ 		
+ 		// Illusory Equipment.
+-		if (IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_ENABLED)
++		IllusoryEquipmentManager.getInstance().onPlayerEnter(player);
++		if (IllusoryEquipmentManager.getInstance().isEventActive())
+ 		{
+ 			player.sendPacket(new ExVirtualItemSystemBaseInfo(player));
+ 		}
+diff --git java/org/l2jmobius/gameserver/network/clientpackets/RequestMultisellList.java java/org/l2jmobius/gameserver/network/clientpackets/RequestMultisellList.java
+index 39256dd71c2..aea66bab52e 100644
+--- java/org/l2jmobius/gameserver/network/clientpackets/RequestMultisellList.java
++++ java/org/l2jmobius/gameserver/network/clientpackets/RequestMultisellList.java
+@@ -54,6 +54,6 @@ public class RequestMultisellList extends ClientPacket
+ 			return;
+ 		}
+ 		
+-		MultisellData.getInstance().separateAndSend(_multiSellId, player, null, false, Double.NaN, Double.NaN, 4);
++		MultisellData.getInstance().separateAndSend(_multiSellId, player, null, false, Double.NaN, Double.NaN, _multiSellId == 3222 ? 0 : 4);
+ 	}
+ }
+diff --git java/org/l2jmobius/gameserver/network/clientpackets/virtualItem/RequestExVirtualItemSystem.java java/org/l2jmobius/gameserver/network/clientpackets/virtualItem/RequestExVirtualItemSystem.java
+index b580d4c4083..7f131ed8316 100644
+--- java/org/l2jmobius/gameserver/network/clientpackets/virtualItem/RequestExVirtualItemSystem.java
++++ java/org/l2jmobius/gameserver/network/clientpackets/virtualItem/RequestExVirtualItemSystem.java
+@@ -25,12 +25,12 @@ import java.util.List;
+ 
+ import org.l2jmobius.gameserver.data.holders.VirtualItemHolder;
+ import org.l2jmobius.gameserver.entity.actor.Player;
++import org.l2jmobius.gameserver.managers.IllusoryEquipmentManager;
+ import org.l2jmobius.gameserver.network.SystemMessageId;
+ import org.l2jmobius.gameserver.network.clientpackets.ClientPacket;
+-import org.l2jmobius.gameserver.network.serverpackets.virtualItem.ExVirtualItemSystem;
+ 
+ /**
+- * @author CostyKiller
++ * @author CostyKiller, Notorion
+  */
+ public class RequestExVirtualItemSystem extends ClientPacket
+ {
+@@ -38,12 +38,6 @@ public class RequestExVirtualItemSystem extends ClientPacket
+ 	private int _selectIndexMain;
+ 	private int _selectIndexSub;
+ 	private long _selectSlot;
+-	// private int _indexMain;
+-	// private int _indexSub;
+-	// private long _slot;
+-	// private int _costVISPoint;
+-	// private int _itemClass;
+-	// private int _enchant;
+ 	private final List<VirtualItemHolder> _updateVisItemInfo = new ArrayList<>();
+ 	
+ 	@Override
+@@ -53,16 +47,21 @@ public class RequestExVirtualItemSystem extends ClientPacket
+ 		_selectIndexMain = readInt();
+ 		_selectIndexSub = readInt();
+ 		_selectSlot = readInt();
+-		readShort(); // Always 26
+-		// _indexMain = readInt();
+-		// _indexSub = readInt();
+-		// _slot = readInt();
+-		// _costVISPoint = readInt();
+-		// _itemClass = readInt();
+-		// _enchant = readInt();
++		if (remaining() >= 2)
++		{
++			readShort(); // Always 26
++		}
+ 		
+-		// final VirtualItemHolder virtualItem = new VirtualItemHolder(_nIndexMain, _nSlot, _nIndexSub, _nItemClass, _nEnchant, _nCostVISPoint);
+-		// _updateVisItemInfo.add(virtualItem);
++		while (remaining() >= 24)
++		{
++			final int indexMain = readInt();
++			final int indexSub = readInt();
++			final int slot = readInt();
++			final int costVISPoint = readInt();
++			final int itemClass = readInt();
++			final int enchant = readInt();
++			_updateVisItemInfo.add(new VirtualItemHolder(indexMain, slot, indexSub, itemClass, enchant, costVISPoint));
++		}
+ 	}
+ 	
+ 	@Override
+@@ -92,6 +91,6 @@ public class RequestExVirtualItemSystem extends ClientPacket
+ 			return;
+ 		}
+ 		
+-		player.sendPacket(new ExVirtualItemSystem(player, _type, _selectIndexMain, _selectIndexSub, _selectSlot, _updateVisItemInfo));
++		IllusoryEquipmentManager.getInstance().handleRequest(player, _type, _selectIndexMain, _selectIndexSub, _selectSlot, _updateVisItemInfo);
+ 	}
+ }
+diff --git java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystem.java java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystem.java
+index 0e7a4f84d7d..4d163443a30 100644
+--- java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystem.java
++++ java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystem.java
+@@ -24,20 +24,16 @@ import java.util.List;
+ 
+ import org.l2jmobius.commons.network.buffer.WriteBuffer;
+ import org.l2jmobius.gameserver.config.IllusoryEquipmentConfig;
+-import org.l2jmobius.gameserver.data.holders.VirtualItemHolder;
+-import org.l2jmobius.gameserver.data.xml.SkillData;
+-import org.l2jmobius.gameserver.data.xml.VirtualItemData;
+ import org.l2jmobius.gameserver.entity.actor.Player;
+-import org.l2jmobius.gameserver.entity.item.instance.Item;
+-import org.l2jmobius.gameserver.mechanics.skill.Skill;
++import org.l2jmobius.gameserver.managers.IllusoryEquipmentManager;
++import org.l2jmobius.gameserver.managers.IllusoryEquipmentManager.Entry;
+ import org.l2jmobius.gameserver.mechanics.variables.PlayerVariables;
+ import org.l2jmobius.gameserver.network.GameClient;
+ import org.l2jmobius.gameserver.network.ServerPackets;
+-import org.l2jmobius.gameserver.network.serverpackets.InventoryUpdate;
+ import org.l2jmobius.gameserver.network.serverpackets.ServerPacket;
+ 
+ /**
+- * @author CostyKiller
++ * @author CostyKiller, Notorion
+  */
+ public class ExVirtualItemSystem extends ServerPacket
+ {
+@@ -46,169 +42,47 @@ public class ExVirtualItemSystem extends ServerPacket
+ 	private final int _selectIndexMain;
+ 	private final int _selectIndexSub;
+ 	private final long _selectSlot;
+-	private final List<VirtualItemHolder> _updateVisItemInfo;
++	private final List<Entry> _active;
++	private final int _used;
+ 	
+-	public ExVirtualItemSystem(Player player, int type, int selectIndexMain, int selectIndexSub, long selectSlot, List<VirtualItemHolder> updateVisItemInfo)
++	public ExVirtualItemSystem(Player player, int type, int selectIndexMain, int selectIndexSub, long selectSlot)
+ 	{
+ 		_player = player;
+ 		_type = type;
+ 		_selectIndexMain = selectIndexMain;
+ 		_selectIndexSub = selectIndexSub;
+ 		_selectSlot = selectSlot;
+-		_updateVisItemInfo = updateVisItemInfo;
++		_active = IllusoryEquipmentManager.getInstance().getActiveEntries(player);
++		_used = IllusoryEquipmentManager.getInstance().getUsedPoints(player);
+ 	}
+ 	
+ 	@Override
+ 	public void writeImpl(GameClient client, WriteBuffer buffer)
+ 	{
+ 		ServerPackets.EX_VIRTUALITEM_SYSTEM.writeId(this, buffer);
+-		final int illusoryPointsAcquired = _player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_ACQUIRED, 0);
+-		final int illusoryPointsUsed = _player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_USED, 0);
++		final int acquired = _player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_ACQUIRED, 0);
++		final int cap = IllusoryEquipmentManager.getInstance().getPointCap(_player);
+ 		
+-		// These values should be taken from a db table.
+-		int testIndex = 3; // tested values 1 / 2 / 3 / 4
+-		int testIndexSub = 4;
+-		int testSlot = 1; // tested values 1 / 2 / 3
+-		
+-		if (_type == 1)// XXX Read existing virtual items.
+-		{
+-			buffer.writeByte(_type); // var int cType;
+-			buffer.writeByte(true); // var int cResult;
+-			buffer.writeInt(IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_DURATION * 2592000); // Event ending time (2592000 = 30 days in milis)
+-			buffer.writeInt(illusoryPointsAcquired); // var int nTotalGetVISPoint;
+-			buffer.writeInt(illusoryPointsUsed); // var int nTotalUsedVISPoint;
+-			buffer.writeInt(_selectIndexMain); // var int nSelectIndexMain;
+-			buffer.writeInt(_selectIndexSub); // var int nSelectIndexSub;
+-			buffer.writeLong(_selectSlot); // var int nSelectSlot;
+-			
+-			// for (VirtualItemHolder virtualItem : _updateVisItemInfo)
+-			// VirtualItemHolder(_nIndexMain, _nIndexSub, _nSlot, _nCostVISPoint, _nItemClass, _nEnchant);
+-			// virtual Item infos from xml ??
+-			
+-			buffer.writeInt(1); // equipment array size
+-			buffer.writeInt(testIndex); // var int nIndexMain;
+-			buffer.writeInt(testIndexSub); // var int nIndexSub;
+-			buffer.writeInt(testSlot); // var int nSlot;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getCostVISPoint()); // var int _nCostVISPoint;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getItemId()); // var int nItemClass;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getEnchant()); // var int nEnchant;
+-			
+-			buffer.writeInt(2); // equipment array size
+-			buffer.writeInt(testIndex); // var int nIndexMain;
+-			buffer.writeInt(testIndexSub); // var int nIndexSub;
+-			buffer.writeInt(2); // var int nSlot;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getCostVISPoint()); // var int _nCostVISPoint;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getItemId()); // var int nItemClass;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getEnchant()); // var int nEnchant;
+-			
+-			buffer.writeInt(3); // equipment array size
+-			buffer.writeInt(testIndex); // var int nIndexMain;
+-			buffer.writeInt(testIndexSub); // var int nIndexSub;
+-			buffer.writeInt(3); // var int nSlot;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getCostVISPoint()); // var int _nCostVISPoint;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getItemId()); // var int nItemClass;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getEnchant()); // var int nEnchant;
+-		}
+-		else if (_type == 2) // XXX Reset all.
+-		{
+-			// Reset all used points
+-			_player.getVariables().set(PlayerVariables.ILLUSORY_POINTS_USED, 0); // Total Illusory Points used
+-			buffer.writeByte(_type); // var int cType;
+-			buffer.writeByte(true); // var int cResult;
+-			buffer.writeInt(IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_DURATION * 2592000); // Event ending time (2592000 = 30 days in milis)
+-			buffer.writeInt(illusoryPointsAcquired); // var int nTotalGetVISPoint;
+-			buffer.writeInt(illusoryPointsUsed); // var int nTotalUsedVISPoint;
+-			buffer.writeInt(IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_POINTS_LIMIT); // max available points default 600
+-			
+-			buffer.writeInt(3); // equipment array size
+-			buffer.writeInt(testIndex); // var int nIndexMain;
+-			buffer.writeInt(testIndexSub); // var int nIndexSub;
+-			buffer.writeInt(3); // var int nSlot;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getCostVISPoint()); // var int _nCostVISPoint;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getItemId()); // var int nItemClass;
+-			buffer.writeInt(VirtualItemData.getInstance().getVirtualItem(testIndex).getEnchant()); // var int nEnchant;
+-		}
+-		
+-		else if (_type == 3) // XXX Update virtual items
++		buffer.writeByte(_type);
++		buffer.writeByte(true);
++		buffer.writeInt(IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_DURATION * 2592000);
++		buffer.writeInt(Math.min(acquired, cap));
++		buffer.writeInt(_used);
++		buffer.writeInt(_selectIndexMain);
++		buffer.writeInt(_selectIndexSub);
++		buffer.writeLong(_selectSlot);
++		buffer.writeInt(_active.size());
++		for (Entry e : _active)
+ 		{
+-			buffer.writeByte(_type); // var int cType;
+-			buffer.writeByte(true); // var int cResult;
+-			buffer.writeInt(IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_DURATION * 2592000); // Event ending time (2592000 = 30 days in milis)
+-			buffer.writeInt(illusoryPointsAcquired); // var int nTotalGetVISPoint;
+-			buffer.writeInt(illusoryPointsUsed); // var int nTotalUsedVISPoint;
+-			buffer.writeInt(_selectIndexMain); // var int nSelectIndexMain;
+-			buffer.writeInt(_selectIndexSub); // var int nSelectIndexSub;
+-			buffer.writeLong(_selectSlot); // var int nSelectSlot;
+-			for (VirtualItemHolder virtualItem : _updateVisItemInfo)
+-			{
+-				// Item info
+-				buffer.writeInt(virtualItem.getIndexMain()); // var int nIndexMain;
+-				buffer.writeInt(virtualItem.getIndexSub()); // var int nIndexSub;
+-				buffer.writeLong(virtualItem.getSlot()); // var int nSlot;
+-				buffer.writeInt(virtualItem.getCostVISPoint()); // var int nCostVISPoint;
+-				buffer.writeInt(virtualItem.getItemId()); // var int nItemClass;
+-				buffer.writeInt(virtualItem.getEnchant()); // var int nEnchant;
+-				
+-				// TODO: Add a item/skill check
+-				if (virtualItem.getItemId() != 0)
+-				{
+-					_player.sendMessage("Item Class: " + virtualItem.getItemId());
+-					
+-					// Debug.
+-					if (IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_DEBUG_ENABLED)
+-					{
+-						_player.sendMessage("ExVirtualItemSystem ----------------------------");
+-						_player.sendMessage("cType:" + _type);
+-						_player.sendMessage("nSelectIndexMain:" + _selectIndexMain);
+-						_player.sendMessage("nSelectIndexSub:" + _selectIndexSub);
+-						_player.sendMessage("nIndexMain:" + virtualItem.getIndexMain());
+-						_player.sendMessage("nIndexSub:" + virtualItem.getIndexSub());
+-						_player.sendMessage("nSlot:" + virtualItem.getSlot());
+-						_player.sendMessage("Item/Skill Cost:" + virtualItem.getCostVISPoint());
+-						_player.sendMessage("Item/Skill Id:" + virtualItem.getItemId());
+-						_player.sendMessage("Item/Skill Enchant:" + virtualItem.getEnchant());
+-						_player.sendMessage("------------------------------------------------");
+-					}
+-					
+-					// XXX Skills have always slot 123.
+-					if ((virtualItem.getSlot() == 1) || (virtualItem.getSlot() == 2) || (virtualItem.getSlot() == 3))
+-					{
+-						// Skill
+-						final Skill skill = SkillData.getInstance().getSkill(virtualItem.getItemId(), virtualItem.getEnchant());
+-						if (skill != null)
+-						{
+-							_player.addSkill(skill, true);
+-							_player.sendSkillList();
+-						}
+-					}
+-					
+-					// armors/weapons slot 0
+-					// agathions/brooch jewels slot 4
+-					// talismans slot 5
+-					else
+-					{
+-						// Item
+-						final Item visItem = new Item(virtualItem.getItemId());
+-						visItem.setCount(1);
+-						visItem.setEnchantLevel(virtualItem.getEnchant());
+-						visItem.setOwnerId(_player.getObjectId());
+-						visItem.setVirtual(true);
+-						_player.getInventory().equipItem(visItem);
+-						
+-						// Send packets
+-						final InventoryUpdate iu = new InventoryUpdate();
+-						iu.addModifiedItem(visItem);
+-						_player.sendInventoryUpdate(iu);
+-						_player.broadcastInfo();
+-					}
+-					
+-					// Addd used points to var
+-					_player.getVariables().set(PlayerVariables.ILLUSORY_POINTS_USED, _player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_USED, 0) + virtualItem.getCostVISPoint()); // Total Illusory Points used
+-				}
+-			}
++			buffer.writeInt(e.main);
++			buffer.writeInt(e.sub);
++			buffer.writeInt(e.slot);
++			buffer.writeInt(e.cost);
++			buffer.writeInt(e.itemId);
++			buffer.writeInt(e.enchant);
+ 		}
+ 		
+ 		_player.sendPacket(new ExVirtualItemSystemBaseInfo(_player));
+-		_player.sendPacket(new ExVirtualItemSystemPointInfo(_player, IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_POINTS_LIMIT - _player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_USED, 0)));
++		_player.sendPacket(new ExVirtualItemSystemPointInfo(_player, cap - _used));
+ 	}
+ }
+diff --git java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystemBaseInfo.java java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystemBaseInfo.java
+index c9f5f1685d7..38c2a9027e9 100644
+--- java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystemBaseInfo.java
++++ java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystemBaseInfo.java
+@@ -24,6 +24,7 @@ import org.l2jmobius.commons.network.buffer.WriteBuffer;
+ import org.l2jmobius.gameserver.config.IllusoryEquipmentConfig;
+ import org.l2jmobius.gameserver.entity.actor.Player;
+ import org.l2jmobius.gameserver.managers.GlobalVariablesManager;
++import org.l2jmobius.gameserver.managers.IllusoryEquipmentManager;
+ import org.l2jmobius.gameserver.mechanics.variables.PlayerVariables;
+ import org.l2jmobius.gameserver.network.GameClient;
+ import org.l2jmobius.gameserver.network.ServerPackets;
+@@ -47,7 +48,7 @@ public class ExVirtualItemSystemBaseInfo extends ServerPacket
+ 		_illusoryPointsUsed = _player.getVariables().getInt(PlayerVariables.ILLUSORY_POINTS_USED, 0);
+ 		
+ 		// Event ending time ((start time + (2592000000L * config interval)) - current time).
+-		_virtualItemEventEnd = (((_virtualItemEventStart + (2592000000L * IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_DURATION)) - System.currentTimeMillis()) / 1000);
++		_virtualItemEventEnd = Math.max(0, ((_virtualItemEventStart + (2592000000L * IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_DURATION)) - System.currentTimeMillis()) / 1000);
+ 	}
+ 	
+ 	@Override
+@@ -55,8 +56,9 @@ public class ExVirtualItemSystemBaseInfo extends ServerPacket
+ 	{
+ 		ServerPackets.EX_VIRTUALITEM_SYSTEM_BASE_INFO.writeId(this, buffer);
+ 		buffer.writeInt((int) _virtualItemEventEnd);
+-		buffer.writeInt(_illusoryPointsAcquired); // Total Illusory Points acquired
++		final int cap = IllusoryEquipmentManager.getInstance().getPointCap(_player);
++		buffer.writeInt(Math.min(_illusoryPointsAcquired, cap)); // Total Illusory Points acquired
+ 		buffer.writeInt(_illusoryPointsUsed); // Total Illusory Points used
+-		buffer.writeInt(IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_POINTS_LIMIT); // max available points default 600
++		buffer.writeInt(cap); // max available points
+ 	}
+ }
+diff --git java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystemPointInfo.java java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystemPointInfo.java
+index 67a346d9828..2ef585b5256 100644
+--- java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystemPointInfo.java
++++ java/org/l2jmobius/gameserver/network/serverpackets/virtualItem/ExVirtualItemSystemPointInfo.java
+@@ -21,8 +21,8 @@
+ package org.l2jmobius.gameserver.network.serverpackets.virtualItem;
+ 
+ import org.l2jmobius.commons.network.buffer.WriteBuffer;
+-import org.l2jmobius.gameserver.config.IllusoryEquipmentConfig;
+ import org.l2jmobius.gameserver.entity.actor.Player;
++import org.l2jmobius.gameserver.managers.IllusoryEquipmentManager;
+ import org.l2jmobius.gameserver.mechanics.variables.PlayerVariables;
+ import org.l2jmobius.gameserver.network.GameClient;
+ import org.l2jmobius.gameserver.network.ServerPackets;
+@@ -50,9 +50,10 @@ public class ExVirtualItemSystemPointInfo extends ServerPacket
+ 	public void writeImpl(GameClient client, WriteBuffer buffer)
+ 	{
+ 		ServerPackets.EX_VIRTUALITEM_SYSTEM_POINT_INFO.writeId(this, buffer);
++		final int cap = IllusoryEquipmentManager.getInstance().getPointCap(_player);
+ 		buffer.writeInt(_illusoryPointsDiff); // var int nDiffPoint;
+-		buffer.writeInt(_illusoryPointsAcquired); // var int nTotalGetVISPoint; Total Illusory Points acquired
++		buffer.writeInt(Math.min(_illusoryPointsAcquired, cap)); // var int nTotalGetVISPoint; Total Illusory Points acquired
+ 		buffer.writeInt(_illusoryPointsUsed); // var int nTotalUsedVISPoint; Total Illusory Points used
+-		buffer.writeInt(IllusoryEquipmentConfig.ILLUSORY_EQUIPMENT_EVENT_POINTS_LIMIT); // // var int nVISMaxPoint; max available points default 600
++		buffer.writeInt(cap); // var int nVISMaxPoint; max available points
+ 	}
+ }
